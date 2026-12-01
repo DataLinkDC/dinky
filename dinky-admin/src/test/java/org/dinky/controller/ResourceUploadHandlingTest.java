@@ -258,6 +258,49 @@ public class ResourceUploadHandlingTest {
         FileUtil.del(outside);
     }
 
+    @Test
+    public void uploadWithLeadingSlashRelativePathWritesInsideDirectory() throws Exception {
+        prepareLocalResourceDirectory();
+        bindRequest("/download/uploadFromRsByLocal");
+        configuration.getDinkyToken().setValue(TEST_TOKEN);
+        File dest = new File(tempDir.toFile(), "rs-rel/upload.txt");
+
+        Result<Void> result = new DownloadController().uploadFromRs("/rs-rel/upload.txt", sampleFile(), TEST_TOKEN);
+
+        Assert.assertTrue(result.isSuccess());
+        Assert.assertTrue(dest.isFile());
+        Assert.assertEquals("hello-resource", FileUtil.readUtf8String(dest));
+    }
+
+    @Test
+    public void uploadWithRelativePathWritesInsideDirectory() throws Exception {
+        prepareLocalResourceDirectory();
+        bindRequest("/download/uploadFromRsByLocal");
+        configuration.getDinkyToken().setValue(TEST_TOKEN);
+        File dest = new File(insidePath("relative-upload.txt"));
+
+        Result<Void> result = new DownloadController().uploadFromRs("relative-upload.txt", sampleFile(), TEST_TOKEN);
+
+        Assert.assertTrue(result.isSuccess());
+        Assert.assertTrue(dest.isFile());
+        Assert.assertEquals("hello-resource", FileUtil.readUtf8String(dest));
+    }
+
+    @Test
+    public void downloadWithLeadingSlashRelativePathReadsInsideDirectory() throws Exception {
+        prepareLocalResourceDirectory();
+        File source = new File(tempDir.toFile(), "rs-rel/download.txt");
+        FileUtil.mkParentDirs(source);
+        FileUtil.writeUtf8String("download-resource", source);
+        bindRequest("/download/downloadFromRs");
+        configuration.getDinkyToken().setValue(TEST_TOKEN);
+        MockHttpServletResponse response = currentResponse();
+
+        new DownloadController().downloadFromRs("/rs-rel/download.txt", response, TEST_TOKEN);
+
+        Assert.assertEquals("download-resource", response.getContentAsString());
+    }
+
     private void prepareLocalResourceDirectory() {
         configuration.getResourcesEnable().setValue(true);
         configuration.getResourcesModel().setValue(ResourcesModelEnum.LOCAL);
