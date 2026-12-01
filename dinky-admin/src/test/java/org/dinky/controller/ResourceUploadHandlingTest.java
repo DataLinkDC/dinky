@@ -95,8 +95,7 @@ public class ResourceUploadHandlingTest {
         prepareLocalResourceDirectory();
         bindRequest("/download/uploadFromRsByLocal");
 
-        Result<Void> result =
-                new DownloadController().uploadFromRs(insidePath("sample.txt"), sampleFile(), null);
+        Result<Void> result = new DownloadController().uploadFromRs(insidePath("sample.txt"), sampleFile(), null);
 
         Assert.assertFalse(result.isSuccess());
         Assert.assertEquals("token is not correct", result.getMsg());
@@ -110,8 +109,8 @@ public class ResourceUploadHandlingTest {
         String factoryToken = configuration.getDinkyToken().getDefaultValue();
         configuration.getDinkyToken().setValue(factoryToken);
 
-        Result<Void> result = new DownloadController()
-                .uploadFromRs(insidePath("sample.txt"), sampleFile(), factoryToken);
+        Result<Void> result =
+                new DownloadController().uploadFromRs(insidePath("sample.txt"), sampleFile(), factoryToken);
 
         Assert.assertFalse(result.isSuccess());
         Assert.assertEquals("token is not correct", result.getMsg());
@@ -125,8 +124,8 @@ public class ResourceUploadHandlingTest {
         bindRequest("/download/uploadFromRsByLocal");
         configuration.getDinkyToken().setValue(TEST_TOKEN);
 
-        Result<Void> result = new DownloadController()
-                .uploadFromRs(insidePath("sample.txt"), sampleFile(), OTHER_TOKEN);
+        Result<Void> result =
+                new DownloadController().uploadFromRs(insidePath("sample.txt"), sampleFile(), OTHER_TOKEN);
 
         Assert.assertFalse(result.isSuccess());
         Assert.assertEquals("token is not correct", result.getMsg());
@@ -156,8 +155,7 @@ public class ResourceUploadHandlingTest {
         configuration.getDinkyToken().setValue(TEST_TOKEN);
 
         File dest = new File(insidePath("token-sample.txt"));
-        Result<Void> result =
-                new DownloadController().uploadFromRs(dest.getPath(), sampleFile(), TEST_TOKEN);
+        Result<Void> result = new DownloadController().uploadFromRs(dest.getPath(), sampleFile(), TEST_TOKEN);
 
         Assert.assertTrue(result.isSuccess());
         Assert.assertTrue(dest.isFile());
@@ -172,8 +170,7 @@ public class ResourceUploadHandlingTest {
         configuration.getDinkyToken().setValue(TEST_TOKEN);
         File outside = outsideFile();
 
-        Result<Void> result =
-                new DownloadController().uploadFromRs(outside.getPath(), sampleFile(), TEST_TOKEN);
+        Result<Void> result = new DownloadController().uploadFromRs(outside.getPath(), sampleFile(), TEST_TOKEN);
 
         Assert.assertFalse(result.isSuccess());
         Assert.assertEquals("path is invalid", result.getMsg());
@@ -264,7 +261,9 @@ public class ResourceUploadHandlingTest {
     private void prepareLocalResourceDirectory() {
         configuration.getResourcesEnable().setValue(true);
         configuration.getResourcesModel().setValue(ResourcesModelEnum.LOCAL);
-        configuration.getResourcesUploadBasePath().setValue(tempDir.toAbsolutePath().toString());
+        configuration
+                .getResourcesUploadBasePath()
+                .setValue(tempDir.toAbsolutePath().toString());
     }
 
     private String insidePath(String name) {
