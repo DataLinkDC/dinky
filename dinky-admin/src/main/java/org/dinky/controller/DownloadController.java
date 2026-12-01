@@ -222,15 +222,26 @@ public class DownloadController {
 
     /**
      * Resolve a local resource path and keep the result inside the configured resource directory.
+     *
+     * <p>Paths whose canonical form is already inside the resource directory are kept as-is, so
+     * callers that pass an absolute path under the configured base continue to work. Official
+     * download callers also send resource-relative paths, including a leading slash (for example
+     * {@code /jar/foo.jar} from {@code rs:/jar/foo.jar}). Those are resolved under the resource
+     * directory. An absolute path that already names a location outside the resource directory is
+     * rejected instead of being remapped under it.
      */
     private File resolveInsideResourceDirectory(String path) throws IOException {
         if (StrUtil.isBlank(path)) {
             throw new BusException("path is invalid");
         }
         File root = resourceRootDir();
-        File asGiven = new File(path).getCanonicalFile();
+        File given = new File(path);
+        File asGiven = given.getCanonicalFile();
         if (isInsideResourceDirectory(root, asGiven)) {
             return asGiven;
+        }
+        if (given.isAbsolute() && existsOutsideResourceDirectory(root, asGiven)) {
+            throw new BusException("path is invalid");
         }
         String relative = path;
         while (relative.startsWith("/") || relative.startsWith("\\")) {
@@ -241,6 +252,21 @@ public class DownloadController {
             return underRoot;
         }
         throw new BusException("path is invalid");
+    }
+
+    private static boolean existsOutsideResourceDirectory(File root, File file) {
+        File current = file;
+        while (current != null) {
+            File parent = current.getParentFile();
+            if (parent == null) {
+                return false;
+            }
+            if (current.exists() && !isInsideResourceDirectory(root, current)) {
+                return true;
+            }
+            current = parent;
+        }
+        return false;
     }
 
     private File resourceRootDir() throws IOException {
