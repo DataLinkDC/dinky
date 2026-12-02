@@ -149,6 +149,7 @@ public class ClusterInstanceController {
 
     @GetMapping("/list")
     @ApiOperation("Cluster Instance List")
+    @SaCheckPermission(PermissionConstants.REGISTRATION_CLUSTER_INSTANCE_LIST)
     @ApiImplicitParam(
             name = "keyword",
             value = "Query keyword",
@@ -169,6 +170,7 @@ public class ClusterInstanceController {
      */
     @GetMapping("/listEnabledAll")
     @ApiOperation("Get all enable cluster instances")
+    @SaCheckPermission(PermissionConstants.REGISTRATION_CLUSTER_INSTANCE_LIST)
     public Result<List<ClusterInstance>> listEnabledAllClusterInstance() {
         List<ClusterInstance> clusterInstances = clusterInstanceService.listEnabledAllClusterInstance();
         return Result.succeed(clusterInstances);
@@ -183,6 +185,7 @@ public class ClusterInstanceController {
     @ApiOperation(
             value = "Get Enable Session ClusterInstance",
             notes = "Get All Enable Cluster Instances Of Session Type")
+    @SaCheckPermission(PermissionConstants.REGISTRATION_CLUSTER_INSTANCE_LIST)
     public Result<List<ClusterInstance>> listSessionEnable() {
         List<ClusterInstance> clusterInstances = clusterInstanceService.listSessionEnable();
         return Result.succeed(clusterInstances);

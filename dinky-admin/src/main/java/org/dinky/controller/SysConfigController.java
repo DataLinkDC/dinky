@@ -20,6 +20,7 @@
 package org.dinky.controller;
 
 import org.dinky.data.annotations.Log;
+import org.dinky.data.constant.PermissionConstants;
 import org.dinky.data.enums.BusinessType;
 import org.dinky.data.enums.Status;
 import org.dinky.data.model.Configuration;
@@ -38,7 +39,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaIgnore;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.lang.Dict;
 import cn.hutool.core.map.MapUtil;
 import io.swagger.annotations.Api;
@@ -72,6 +75,18 @@ public class SysConfigController {
     @ApiOperation("Modify System Config")
     @Log(title = "Modify System Config", businessType = BusinessType.UPDATE)
     @ApiImplicitParam(name = "params", value = "System Config", dataType = "Dict")
+    @SaCheckPermission(
+            value = {
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_DINKY_EDIT,
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_FLINK_EDIT,
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_MAVEN_EDIT,
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_DS_EDIT,
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_LDAP_EDIT,
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_METRICS_EDIT,
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_RESOURCE_EDIT,
+                PermissionConstants.SYSTEM_SETTING_GLOBAL_APPROVAL_EDIT
+            },
+            mode = SaMode.OR)
     public Result<Void> modifyConfig(@RequestBody Dict params) {
         sysConfigService.updateSysConfigByKv(params.getStr("key"), params.getStr("value"));
         return Result.succeed(Status.MODIFY_SUCCESS);
