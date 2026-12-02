@@ -75,6 +75,7 @@ public class TokenController {
     @PostMapping("/list")
     @ApiOperation("Get Token List")
     @ApiImplicitParam(name = "params", value = "params", dataType = "JsonNode", paramType = "body", required = true)
+    @SaCheckPermission(PermissionConstants.AUTH_TOKEN_LIST)
     public ProTableResult<SysToken> listToken(@RequestBody JsonNode params) {
         return tokenService.selectForProTable(params);
     }

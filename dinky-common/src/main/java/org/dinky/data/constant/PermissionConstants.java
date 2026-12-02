@@ -86,6 +86,8 @@ public class PermissionConstants {
     /**
      * cluster instance
      */
+    public static final String REGISTRATION_CLUSTER_INSTANCE_LIST = "registration:cluster:instance";
+
     public static final String REGISTRATION_CLUSTER_INSTANCE_ADD = "registration:cluster:instance:add";
 
     public static final String REGISTRATION_CLUSTER_INSTANCE_EDIT = "registration:cluster:instance:edit";
@@ -198,6 +200,8 @@ public class PermissionConstants {
     /**
      * token
      */
+    public static final String AUTH_TOKEN_LIST = "auth:token";
+
     public static final String AUTH_TOKEN_ADD = "auth:token:add";
 
     public static final String AUTH_TOKEN_EDIT = "auth:token:edit";
@@ -242,6 +246,20 @@ public class PermissionConstants {
     public static final String SYSTEM_SETTING_INFO_LOG_LIST = "settings:systemlog:loglist";
 
     public static final String SYSTEM_SETTING_INFO_ROOT_LOG = "settings:systemlog:rootlog";
+
+    public static final String SYSTEM_SETTING_GLOBAL_DINKY_EDIT = "settings:globalsetting:dinky:edit";
+
+    public static final String SYSTEM_SETTING_GLOBAL_FLINK_EDIT = "settings:globalsetting:flink:edit";
+
+    public static final String SYSTEM_SETTING_GLOBAL_MAVEN_EDIT = "settings:globalsetting:maven:edit";
+
+    public static final String SYSTEM_SETTING_GLOBAL_DS_EDIT = "settings:globalsetting:ds:edit";
+
+    public static final String SYSTEM_SETTING_GLOBAL_LDAP_EDIT = "settings:globalsetting:ldap:edit";
+
+    public static final String SYSTEM_SETTING_GLOBAL_METRICS_EDIT = "settings:globalsetting:metrics:edit";
+
+    public static final String SYSTEM_SETTING_GLOBAL_RESOURCE_EDIT = "settings:globalsetting:resource:edit";
 
     /**
      * dashboard
