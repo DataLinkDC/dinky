@@ -53,6 +53,25 @@ public class JdbcAddressTest {
     }
 
     @Test
+    public void testConnectionAcceptsCommonJdbcConnectionParameters() {
+        String[] addresses = {
+            "jdbc:mysql://localhost:3306/dinky?useSSL=false&serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&connectTimeout=30000",
+            "jdbc:mysql://localhost:9030/dinky?useSSL=false&serverTimezone=UTC",
+            "jdbc:postgresql://localhost:5432/dinky?ssl=true&sslmode=require&currentSchema=public",
+            "jdbc:sqlserver://localhost:1433;DatabaseName=dinky;encrypt=true;trustServerCertificate=true",
+            "jdbc:clickhouse://localhost:8123/dinky?socket_timeout=300000",
+            "jdbc:hive2://localhost:10000/dinky;principal=hive/_HOST@EXAMPLE.COM",
+            "jdbc:oracle:thin:@localhost:1521:orcl?oracle.net.CONNECT_TIMEOUT=10000"
+        };
+        for (String address : addresses) {
+            Assert.assertTrue(
+                    "Expected a documented connection parameter set to be accepted: " + address,
+                    JdbcAddress.isWellDefined(address));
+            JdbcAddress.requireWellDefined(address);
+        }
+    }
+
+    @Test
     public void testConnectionRejectsBlankJdbcAddress() {
         assertRejected(null);
         assertRejected("");
@@ -78,6 +97,24 @@ public class JdbcAddressTest {
         assertRejected("jdbc:other://localhost:5432/dinky");
     }
 
+    @Test
+    public void testConnectionRejectsDisallowedJdbcConnectionParameters() {
+        assertParameterRejected(
+                "jdbc:mysql://localhost:3306/dinky?useSSL=false&allowLoadLocalInfile=true", "allowLoadLocalInfile");
+        assertParameterRejected("jdbc:mysql://localhost:3306/dinky?autoDeserialize=true", "autoDeserialize");
+        assertParameterRejected(
+                "jdbc:mysql://localhost:3306/dinky?statementInterceptors=example.Interceptor", "statementInterceptors");
+        assertParameterRejected(
+                "jdbc:postgresql://localhost:5432/dinky?socketFactory=example.SocketFactory", "socketFactory");
+        assertParameterRejected(
+                "jdbc:mysql://localhost:3306/dinky?useSSL=false;AllowLoadLocalInfile=true", "AllowLoadLocalInfile");
+        assertParameterRejected(
+                "jdbc:sqlserver://localhost:1433;DatabaseName=dinky;socketFactory=example.SocketFactory",
+                "socketFactory");
+        assertParameterRejected(
+                "jdbc:mysql://localhost:3306/dinky?allow%4CoadLocalInfile=true", "allowLoadLocalInfile");
+    }
+
     private static void assertRejected(String address) {
         Assert.assertFalse(
                 "Expected a non well-defined address to be rejected: " + address, JdbcAddress.isWellDefined(address));
@@ -86,6 +123,19 @@ public class JdbcAddressTest {
             Assert.fail("Expected a non well-defined address to be rejected: " + address);
         } catch (BusException ex) {
             Assert.assertEquals(JdbcAddress.NOT_WELL_DEFINED_MESSAGE, ex.getMessage());
+        }
+    }
+
+    private static void assertParameterRejected(String address, String parameter) {
+        Assert.assertFalse(
+                "Expected a disallowed connection parameter to be rejected: " + address,
+                JdbcAddress.isWellDefined(address));
+        try {
+            JdbcAddress.requireWellDefined(address);
+            Assert.fail("Expected a disallowed connection parameter to be rejected: " + address);
+        } catch (BusException ex) {
+            Assert.assertEquals(
+                    JdbcAddress.CONNECTION_PARAMETER_NOT_ACCEPTED_MESSAGE + ": " + parameter, ex.getMessage());
         }
     }
 }
