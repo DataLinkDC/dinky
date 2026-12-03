@@ -102,6 +102,10 @@ public class DataBaseServiceImpl extends SuperServiceImpl<DataBaseMapper, DataBa
         if (Asserts.isNull(dataBase)) {
             return false;
         }
+        if (!JdbcAddress.requireWellDefinedUrlIfPresent(dataBase.getConnectConfig())
+                && !"Paimon".equalsIgnoreCase(dataBase.getType())) {
+            JdbcAddress.requireWellDefined(null);
+        }
         try {
             checkHeartBeat(dataBase);
         } finally {
