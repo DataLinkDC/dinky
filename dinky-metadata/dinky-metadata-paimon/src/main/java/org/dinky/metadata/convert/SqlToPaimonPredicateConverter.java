@@ -201,12 +201,12 @@ public class SqlToPaimonPredicateConverter {
             AndExpression andExpression = (AndExpression) expression;
             Predicate leftPredicate = parseExpressionToPredicate(builder, rowType, andExpression.getLeftExpression());
             Predicate rightPredicate = parseExpressionToPredicate(builder, rowType, andExpression.getRightExpression());
-            return PredicateBuilder.and(leftPredicate, rightPredicate);
+            return andPredicates(leftPredicate, rightPredicate);
         } else if (expression instanceof OrExpression) {
             OrExpression orExpression = (OrExpression) expression;
             Predicate leftPredicate = parseExpressionToPredicate(builder, rowType, orExpression.getLeftExpression());
             Predicate rightPredicate = parseExpressionToPredicate(builder, rowType, orExpression.getRightExpression());
-            return PredicateBuilder.or(leftPredicate, rightPredicate);
+            return orPredicates(leftPredicate, rightPredicate);
         } else if (expression instanceof Between) {
             Between between = (Between) expression;
             Column column = (Column) between.getLeftExpression();
@@ -283,6 +283,20 @@ public class SqlToPaimonPredicateConverter {
             return ((TimestampValue) expression).getValue();
         }
         throw new IllegalArgumentException("Unsupported expression value type: " + expression);
+    }
+
+    private static Predicate andPredicates(Predicate leftPredicate, Predicate rightPredicate) {
+        List<Predicate> predicates = new ArrayList<>();
+        predicates.addAll(PredicateBuilder.splitAnd(leftPredicate));
+        predicates.addAll(PredicateBuilder.splitAnd(rightPredicate));
+        return PredicateBuilder.and(predicates);
+    }
+
+    private static Predicate orPredicates(Predicate leftPredicate, Predicate rightPredicate) {
+        List<Predicate> predicates = new ArrayList<>();
+        predicates.addAll(PredicateBuilder.splitOr(leftPredicate));
+        predicates.addAll(PredicateBuilder.splitOr(rightPredicate));
+        return PredicateBuilder.or(predicates);
     }
 
     private static int getColumnIndex(PredicateBuilder builder, Column column) {
