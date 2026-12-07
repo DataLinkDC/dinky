@@ -162,7 +162,12 @@ public class UserServiceImpl extends SuperServiceImpl<UserMapper, User> implemen
         if (user.getSuperAdminFlag()) {
             throw new BusException(Status.USER_SUPERADMIN_CANNOT_DELETE);
         }
-        return baseMapper.deleteById(id) > 0;
+        boolean removed = baseMapper.deleteById(id) > 0;
+        if (removed) {
+            StpUtil.logout(id);
+            UserInfoContextHolder.remove(id);
+        }
+        return removed;
     }
 
     /**
@@ -386,8 +391,14 @@ public class UserServiceImpl extends SuperServiceImpl<UserMapper, User> implemen
     @Override
     public Boolean modifyUserStatus(Integer id) {
         User user = getById(id);
+        boolean disabling = Boolean.TRUE.equals(user.getEnabled());
         user.setEnabled(!user.getEnabled());
-        return updateById(user);
+        boolean updated = updateById(user);
+        if (updated && disabling) {
+            StpUtil.logout(id);
+            UserInfoContextHolder.remove(id);
+        }
+        return updated;
     }
 
     @Override

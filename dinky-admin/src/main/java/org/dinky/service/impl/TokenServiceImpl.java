@@ -27,6 +27,8 @@ import org.dinky.service.TokenService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import cn.dev33.satoken.stp.StpUtil;
+
 @Service
 public class TokenServiceImpl extends SuperServiceImpl<TokenMapper, SysToken> implements TokenService {
 
@@ -39,7 +41,17 @@ public class TokenServiceImpl extends SuperServiceImpl<TokenMapper, SysToken> im
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean removeTokenById(Integer tokenId) {
-        return removeById(tokenId);
+        SysToken sysToken = getById(tokenId);
+        if (sysToken == null) {
+            return false;
+        }
+        String tokenValue = sysToken.getTokenValue();
+        boolean removed = removeById(tokenId);
+        if (removed && tokenValue != null && !tokenValue.isEmpty()) {
+            // Clear only this token's login state; leave other sessions for the same user intact.
+            StpUtil.logoutByTokenValue(tokenValue);
+        }
+        return removed;
     }
 
     /**
