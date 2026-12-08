@@ -52,8 +52,7 @@ public class LdapAndTenantUserApiPermissionTest {
             Assert.assertNotNull(method.getName(), annotation);
             Assert.assertTrue(
                     method.getName(),
-                    Arrays.asList(annotation.value())
-                            .contains(PermissionConstants.SYSTEM_SETTING_GLOBAL_LDAP_EDIT));
+                    Arrays.asList(annotation.value()).contains(PermissionConstants.SYSTEM_SETTING_GLOBAL_LDAP_EDIT));
         }
     }
 
@@ -63,8 +62,7 @@ public class LdapAndTenantUserApiPermissionTest {
                 .getMethod("getUserListByTenantId", Integer.class)
                 .getAnnotation(SaCheckPermission.class);
         Assert.assertNotNull(annotation);
-        Assert.assertTrue(
-                Arrays.asList(annotation.value()).contains(PermissionConstants.AUTH_TENANT_ASSIGN_USER));
+        Assert.assertTrue(Arrays.asList(annotation.value()).contains(PermissionConstants.AUTH_TENANT_ASSIGN_USER));
     }
 
     @Test
