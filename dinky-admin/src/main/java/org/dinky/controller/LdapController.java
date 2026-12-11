@@ -20,6 +20,8 @@
 package org.dinky.controller;
 
 import org.dinky.data.annotations.Log;
+import org.dinky.data.constant.PermissionConstants;
+import org.dinky.data.dto.LdapImportUserDTO;
 import org.dinky.data.dto.LoginDTO;
 import org.dinky.data.dto.UserDTO;
 import org.dinky.data.enums.BusinessType;
@@ -31,6 +33,7 @@ import org.dinky.service.LdapService;
 import org.dinky.service.UserService;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.naming.NamingException;
 
@@ -42,6 +45,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiImplicitParam;
 import io.swagger.annotations.ApiOperation;
@@ -64,6 +68,7 @@ public class LdapController {
     @GetMapping("/testConnection")
     @ApiOperation("Test connection to LDAP server")
     @SaCheckLogin
+    @SaCheckPermission(PermissionConstants.SYSTEM_SETTING_GLOBAL_LDAP_EDIT)
     @Log(title = "Test connection to LDAP server", businessType = BusinessType.TEST)
     public Result<Integer> testConnection() {
         List<User> users = ldapService.listUsers();
@@ -77,6 +82,7 @@ public class LdapController {
     @GetMapping("/listUser")
     @ApiOperation("List user from LDAP server")
     @SaCheckLogin
+    @SaCheckPermission(PermissionConstants.SYSTEM_SETTING_GLOBAL_LDAP_EDIT)
     public Result<List<User>> listUser() {
         List<User> users = ldapService.listUsers();
         List<User> localUsers = userService.list();
@@ -93,10 +99,12 @@ public class LdapController {
     @PostMapping("/importUsers")
     @ApiOperation("Import users from LDAP server")
     @SaCheckLogin
+    @SaCheckPermission(PermissionConstants.SYSTEM_SETTING_GLOBAL_LDAP_EDIT)
     @Log(title = "Import users from LDAP server", businessType = BusinessType.IMPORT)
-    @ApiImplicitParam(name = "users", value = "User list", required = true, dataType = "List<User>")
-    public Result<Void> importUsers(@RequestBody List<User> users) {
-        boolean b = userService.saveBatch(users);
+    @ApiImplicitParam(name = "users", value = "User list", required = true, dataType = "List<LdapImportUserDTO>")
+    public Result<Void> importUsers(@RequestBody List<LdapImportUserDTO> users) {
+        List<User> toSave = users.stream().map(LdapImportUserDTO::toUser).collect(Collectors.toList());
+        boolean b = userService.saveBatch(toSave);
         if (b) {
             return Result.succeed();
         }
@@ -111,6 +119,7 @@ public class LdapController {
      */
     @PostMapping("/testLogin")
     @SaCheckLogin
+    @SaCheckPermission(PermissionConstants.SYSTEM_SETTING_GLOBAL_LDAP_EDIT)
     @ApiOperation("Test login to LDAP server")
     @Log(title = "Test login to LDAP server", businessType = BusinessType.TEST)
     @ApiImplicitParam(name = "loginDTO", value = "Login information", required = true, dataType = "LoginDTO")
