@@ -268,8 +268,7 @@ public class UserController {
                 && userTenants.stream().anyMatch(userTenant -> Objects.equals(userTenant.getTenantId(), tenantId))) {
             return true;
         }
-        // Same function used by the Assign User UI for tenant managers across tenants
-        return StpUtil.hasPermission(PermissionConstants.AUTH_TENANT_ASSIGN_USER);
+        return false;
     }
 
     @PutMapping("/updateUserToTenantAdmin")
