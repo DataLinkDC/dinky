@@ -19,19 +19,40 @@
 
 package org.dinky.controller;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import org.dinky.data.constant.PermissionConstants;
 import org.dinky.data.dto.LdapImportUserDTO;
 import org.dinky.data.dto.LoginDTO;
+import org.dinky.data.enums.Status;
 import org.dinky.data.enums.UserType;
+import org.dinky.data.model.rbac.Tenant;
 import org.dinky.data.model.rbac.User;
+import org.dinky.data.model.rbac.UserTenant;
+import org.dinky.data.result.Result;
+import org.dinky.service.TenantService;
+import org.dinky.service.UserService;
+import org.dinky.service.UserTenantService;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
+import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.spring.SaTokenContextForSpring;
+import cn.dev33.satoken.stp.StpInterface;
+import cn.dev33.satoken.stp.StpUtil;
+import cn.hutool.core.lang.Dict;
 
 /**
  * Tests that LDAP admin APIs and tenant user listing use the same function-level
@@ -39,6 +60,9 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
  * accepted LDAP fields.
  */
 public class LdapAndTenantUserApiPermissionTest {
+
+    private static final int TENANT_ID = 2;
+    private static final int TENANT_MANAGER_ID = 5;
 
     @Test
     public void ldapAdminEndpointsRequireLdapEditPermission() throws Exception {
@@ -63,6 +87,86 @@ public class LdapAndTenantUserApiPermissionTest {
                 .getAnnotation(SaCheckPermission.class);
         Assert.assertNotNull(annotation);
         Assert.assertTrue(Arrays.asList(annotation.value()).contains(PermissionConstants.AUTH_TENANT_ASSIGN_USER));
+    }
+
+    @After
+    public void tearDown() {
+        try {
+            if (StpUtil.isLogin()) {
+                StpUtil.logout();
+            }
+        } catch (Exception ignored) {
+            // ignore
+        }
+        RequestContextHolder.resetRequestAttributes();
+    }
+
+    @Test
+    public void getUserListByTenantIdDeniesTenantManagerNotBoundToTenant() {
+        UserController controller = tenantUserController(Collections.emptyList());
+        loginAsTenantManager(TENANT_MANAGER_ID);
+
+        Result<Dict> result = controller.getUserListByTenantId(TENANT_ID);
+
+        Assert.assertFalse(result.isSuccess());
+        Assert.assertEquals(Status.USER_NOT_BINDING_TENANT.getMessage(), result.getMsg());
+    }
+
+    @Test
+    public void getUserListByTenantIdAllowsUserBoundToTenant() {
+        UserTenant binding = new UserTenant();
+        binding.setUserId(TENANT_MANAGER_ID);
+        binding.setTenantId(TENANT_ID);
+        UserController controller = tenantUserController(Collections.singletonList(binding));
+        loginAsTenantManager(TENANT_MANAGER_ID);
+
+        Result<Dict> result = controller.getUserListByTenantId(TENANT_ID);
+
+        Assert.assertTrue(result.isSuccess());
+        Assert.assertNotNull(result.getData());
+    }
+
+    @Test
+    public void getUserListByTenantIdAllowsSuperAdmin() {
+        UserController controller = tenantUserController(Collections.emptyList());
+        loginAsTenantManager(1);
+
+        Result<Dict> result = controller.getUserListByTenantId(TENANT_ID);
+
+        Assert.assertTrue(result.isSuccess());
+        Assert.assertNotNull(result.getData());
+    }
+
+    private static UserController tenantUserController(List<UserTenant> bindings) {
+        TenantService tenantService = mock(TenantService.class);
+        UserService userService = mock(UserService.class);
+        UserTenantService userTenantService = mock(UserTenantService.class);
+        when(tenantService.getById(TENANT_ID)).thenReturn(new Tenant());
+        when(userService.checkSuperAdmin(TENANT_MANAGER_ID)).thenReturn(false);
+        when(userService.list()).thenReturn(Collections.emptyList());
+        when(userService.getUserIdsByTenantId(TENANT_ID)).thenReturn(Collections.emptyList());
+        when(userTenantService.getUserTenantByUserId(TENANT_MANAGER_ID)).thenReturn(bindings);
+        return new UserController(userService, tenantService, userTenantService);
+    }
+
+    private static void loginAsTenantManager(int loginId) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/api/user/getUserListByTenantId");
+        request.setServletPath("/api/user/getUserListByTenantId");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, new MockHttpServletResponse()));
+        SaManager.setSaTokenContext(new SaTokenContextForSpring());
+        SaManager.setStpInterface(new StpInterface() {
+            @Override
+            public List<String> getPermissionList(Object loginId, String loginType) {
+                return Collections.singletonList(PermissionConstants.AUTH_TENANT_ASSIGN_USER);
+            }
+
+            @Override
+            public List<String> getRoleList(Object loginId, String loginType) {
+                return Collections.emptyList();
+            }
+        });
+        StpUtil.login(loginId);
     }
 
     @Test
