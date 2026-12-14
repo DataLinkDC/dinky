@@ -21,18 +21,24 @@ package org.dinky.controller;
 
 import org.dinky.assertion.Asserts;
 import org.dinky.data.annotations.Log;
+import org.dinky.data.constant.BaseConstant;
 import org.dinky.data.constant.PermissionConstants;
 import org.dinky.data.dto.AssignRoleDTO;
 import org.dinky.data.dto.ModifyPasswordDTO;
 import org.dinky.data.enums.BusinessType;
 import org.dinky.data.enums.Status;
+import org.dinky.data.model.rbac.Tenant;
 import org.dinky.data.model.rbac.User;
+import org.dinky.data.model.rbac.UserTenant;
 import org.dinky.data.result.ProTableResult;
 import org.dinky.data.result.Result;
 import org.dinky.data.vo.UserVo;
+import org.dinky.service.TenantService;
 import org.dinky.service.UserService;
+import org.dinky.service.UserTenantService;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,6 +54,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.lang.Dict;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiImplicitParam;
@@ -70,6 +77,10 @@ import lombok.extern.slf4j.Slf4j;
 public class UserController {
 
     private final UserService userService;
+
+    private final TenantService tenantService;
+
+    private final UserTenantService userTenantService;
 
     /**
      * add or update user
@@ -229,11 +240,35 @@ public class UserController {
             dataType = "Integer",
             paramType = "path",
             dataTypeClass = Integer.class)
+    @SaCheckPermission(PermissionConstants.AUTH_TENANT_ASSIGN_USER)
     public Result<Dict> getUserListByTenantId(@RequestParam("id") Integer id) {
+        Tenant tenant = tenantService.getById(id);
+        if (Asserts.isNull(tenant)) {
+            return Result.failed(Status.TENANT_NOT_EXIST);
+        }
+        if (!canAccessTenant(id)) {
+            return Result.authorizeFailed(Status.USER_NOT_BINDING_TENANT);
+        }
         List<User> userList = userService.list();
+        for (User user : userList) {
+            user.setPassword(null);
+        }
         List<Integer> userIds = userService.getUserIdsByTenantId(id);
         Dict result = Dict.create().set("users", userList).set("userIds", userIds);
         return Result.succeed(result);
+    }
+
+    private boolean canAccessTenant(Integer tenantId) {
+        int loginId = StpUtil.getLoginIdAsInt();
+        if (loginId == BaseConstant.ADMIN_ID || Boolean.TRUE.equals(userService.checkSuperAdmin(loginId))) {
+            return true;
+        }
+        List<UserTenant> userTenants = userTenantService.getUserTenantByUserId(loginId);
+        if (userTenants != null
+                && userTenants.stream().anyMatch(userTenant -> Objects.equals(userTenant.getTenantId(), tenantId))) {
+            return true;
+        }
+        return false;
     }
 
     @PutMapping("/updateUserToTenantAdmin")
