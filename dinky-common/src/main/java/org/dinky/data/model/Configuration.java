@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -162,6 +163,19 @@ public class Configuration<T> implements Serializable {
         public <E extends Enum<E>> ValueType<E> enumType(Class<E> enumClass) {
             return new ValueType<>(key, enumClass);
         }
+    }
+
+    /**
+     * Whether {@code candidate} equals the desensitized display form of the current value.
+     * Used to avoid persisting masked placeholders returned by {@link #show()}.
+     */
+    @JsonIgnore
+    public boolean matchesDesensitizedDisplay(Object candidate) {
+        if (desensitizedHandler == null || candidate == null) {
+            return false;
+        }
+        T masked = desensitizedHandler.apply(value);
+        return Objects.equals(Convert.toStr(masked), Convert.toStr(candidate));
     }
 
     /** @return */

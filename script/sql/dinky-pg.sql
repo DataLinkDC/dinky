@@ -3738,7 +3738,7 @@ insert into dinky_sys_menu
 values (85, 19, '创建文件夹', '/registration/resource/addFolder', null, 'registration:resource:addFolder',
         'PlusOutlined', 'F', 0, 74, '2023-09-06 08:57:30', '2023-09-26 15:07:37', null);
 insert into dinky_sys_menu
-values (86, 4, 'Token 令牌', '/auth/token', './AuthCenter/Token', 'auth:token', 'SecurityScanFilled', 'C', 0, 111,
+values (86, 4, 'Token 令牌', '/auth/token', './AuthCenter/Token', 'auth:token:list', 'SecurityScanFilled', 'C', 0, 111,
         '2023-09-05 23:14:23', '2023-09-26 15:15:22', null);
 insert into dinky_sys_menu
 values (87, 21, '添加', '/auth/user/add', null, 'auth:user:add', 'PlusOutlined', 'F', 0, 81, '2023-09-22 22:06:52',
