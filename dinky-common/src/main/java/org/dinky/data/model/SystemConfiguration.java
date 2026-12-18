@@ -346,6 +346,18 @@ public class SystemConfiguration {
         }
     }
 
+    /**
+     * Whether the submitted value for {@code key} is only the desensitized display form of the
+     * currently stored secret. Callers should skip persistence in that case.
+     */
+    public boolean isDesensitizedSubmission(String key, String value) {
+        return CONFIGURATION_LIST.stream()
+                .filter(item -> item.getKey().equals(key))
+                .findFirst()
+                .map(item -> item.matchesDesensitizedDisplay(value))
+                .orElse(false);
+    }
+
     public void setConfiguration(String key, String value) {
         CONFIGURATION_LIST.stream().filter(x -> x.getKey().equals(key)).forEach(item -> {
             if (value == null) {

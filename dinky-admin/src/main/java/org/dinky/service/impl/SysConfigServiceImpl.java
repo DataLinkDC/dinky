@@ -117,9 +117,15 @@ public class SysConfigServiceImpl extends SuperServiceImpl<SysConfigMapper, SysC
 
     @Override
     public void updateSysConfigByKv(String key, String value) {
+        SystemConfiguration systemConfiguration = SystemConfiguration.getInstances();
+        if (systemConfiguration.isDesensitizedSubmission(key, value)) {
+            log.info(
+                    "Skip updating system configuration [{}]: submitted value matches the desensitized display value",
+                    key);
+            return;
+        }
         SysConfig config = getOne(new LambdaQueryWrapper<>(SysConfig.class).eq(SysConfig::getName, key));
         config.setValue(value);
-        SystemConfiguration systemConfiguration = SystemConfiguration.getInstances();
 
         systemConfiguration.setConfiguration(key, value);
         config.updateById();

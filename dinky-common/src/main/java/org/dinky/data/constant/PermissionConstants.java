@@ -200,7 +200,7 @@ public class PermissionConstants {
     /**
      * token
      */
-    public static final String AUTH_TOKEN_LIST = "auth:token";
+    public static final String AUTH_TOKEN_LIST = "auth:token:list";
 
     public static final String AUTH_TOKEN_ADD = "auth:token:add";
 
