@@ -19,6 +19,7 @@
 
 package org.dinky.controller;
 
+import org.dinky.data.constant.BaseConstant;
 import org.dinky.data.constant.PermissionConstants;
 
 import java.util.Arrays;
@@ -34,6 +35,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaIgnore;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.util.SaFoxUtil;
 import cn.hutool.core.lang.Dict;
 
 /**
@@ -88,6 +90,10 @@ public class ClusterInstanceAndAdminApiPermissionTest {
                 TokenController.class.getMethod("listToken", JsonNode.class).getAnnotation(SaCheckPermission.class);
         Assert.assertNotNull(annotation);
         Assert.assertTrue(Arrays.asList(annotation.value()).contains(PermissionConstants.AUTH_TOKEN_LIST));
+        Assert.assertEquals("auth:token:list", PermissionConstants.AUTH_TOKEN_LIST);
+        // Admin is granted *:*:*; Sa-Token vagueMatch requires the permission to contain two colons.
+        Assert.assertTrue(SaFoxUtil.vagueMatch(BaseConstant.ALL_PERMISSION, PermissionConstants.AUTH_TOKEN_LIST));
+        Assert.assertFalse(SaFoxUtil.vagueMatch(BaseConstant.ALL_PERMISSION, "auth:token"));
     }
 
     @Test
