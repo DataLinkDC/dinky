@@ -12,7 +12,7 @@ title: 致谢
 [Apache Flink](https://github.com/apache/flink)
 - Apache Flink 是一个分布式流处理框架，支持事件驱动的应用程序。它提供了高吞吐量、低延迟的数据处理能力，适用于实时数据分析和处理。
 
-[CDC Connectors for Apache Flink®](https://ververica.github.io/flink-cdc-connectors/master/index.html)
+[CDC Connectors for Apache Flink®](https://nightlies.apache.org/flink/flink-cdc-docs-stable/)
 - CDC Connectors for Apache Flink® 是一个开源项目，它提供了从数据库到 Apache Flink 的 CDC 连接器。这些连接器允许从数据库中读取更改数据捕获（CDC）数据，并将其发送到 Apache Flink 作业。
 
 [Ant Design Pro](https://github.com/ant-design/ant-design-pro)
