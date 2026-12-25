@@ -39,6 +39,7 @@ import org.dinky.service.JobInstanceService;
 import org.dinky.service.TaskService;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -128,7 +129,7 @@ public class APIController {
     public Result<SavePointResult> savepoint(@RequestParam Integer taskId, @RequestParam String savePointType) {
         return Result.succeed(
                 taskService.savepointTaskJob(
-                        taskService.getTaskInfoById(taskId), SavePointType.valueOf(savePointType.toUpperCase())),
+                        taskService.getTaskInfoById(taskId), SavePointType.valueOf(savePointType.toUpperCase(Locale.ROOT))),
                 Status.EXECUTE_SUCCESS);
     }
 
