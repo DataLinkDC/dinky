@@ -32,8 +32,7 @@ public class InitConfigChecksTest {
     @Test
     public void allowlistContainsWelcomeSetupKeysOnly() {
         Assert.assertTrue(InitConfigChecks.isAllowedInitKey(Status.SYS_ENV_SETTINGS_DINKYADDR.getKey()));
-        Assert.assertTrue(
-                InitConfigChecks.isAllowedInitKey(Status.SYS_ENV_SETTINGS_TASK_OWNER_LOCK_STRATEGY.getKey()));
+        Assert.assertTrue(InitConfigChecks.isAllowedInitKey(Status.SYS_ENV_SETTINGS_TASK_OWNER_LOCK_STRATEGY.getKey()));
         Assert.assertTrue(InitConfigChecks.isAllowedInitKey(Status.SYS_FLINK_SETTINGS_JOBIDWAIT.getKey()));
         Assert.assertTrue(
                 InitConfigChecks.isAllowedInitKey(Status.SYS_FLINK_SETTINGS_USE_FLINK_HISTORY_SERVER.getKey()));
