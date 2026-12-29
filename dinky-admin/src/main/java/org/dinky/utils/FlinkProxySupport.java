@@ -257,7 +257,6 @@ public final class FlinkProxySupport {
         return AddressCheck.UNKNOWN;
     }
 
-
     /**
      * Validate an {@code _authority} query value: host and optional port only, then check it is known.
      */
@@ -266,14 +265,11 @@ public final class FlinkProxySupport {
             return AddressCheck.MALFORMED;
         }
         String trimmed = authority.trim();
-        if (trimmed.contains("://")
-                || trimmed.contains(",")
-                || containsAny(trimmed, "/?#@\\ $")) {
+        if (trimmed.contains("://") || trimmed.contains(",") || containsAny(trimmed, "/?#@\\ $")) {
             return AddressCheck.MALFORMED;
         }
         String normalized = normalizeAddress(trimmed);
-        if (StrUtil.isBlank(normalized)
-                || !normalized.equals(trimmed.toLowerCase(Locale.ROOT))) {
+        if (StrUtil.isBlank(normalized) || !normalized.equals(trimmed.toLowerCase(Locale.ROOT))) {
             return AddressCheck.MALFORMED;
         }
         return checkAddress(normalized, knownAddresses);
