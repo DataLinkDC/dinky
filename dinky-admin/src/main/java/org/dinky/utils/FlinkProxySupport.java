@@ -257,6 +257,49 @@ public final class FlinkProxySupport {
         return AddressCheck.UNKNOWN;
     }
 
+
+    /**
+     * Validate an {@code _authority} query value: host and optional port only, then check it is known.
+     */
+    public static AddressCheck checkAuthorityParameter(String authority, Collection<String> knownAddresses) {
+        if (StrUtil.isBlank(authority)) {
+            return AddressCheck.MALFORMED;
+        }
+        String trimmed = authority.trim();
+        if (trimmed.contains("://")
+                || trimmed.contains(",")
+                || containsAny(trimmed, "/?#@\\ $")) {
+            return AddressCheck.MALFORMED;
+        }
+        String normalized = normalizeAddress(trimmed);
+        if (StrUtil.isBlank(normalized)
+                || !normalized.equals(trimmed.toLowerCase(Locale.ROOT))) {
+            return AddressCheck.MALFORMED;
+        }
+        return checkAddress(normalized, knownAddresses);
+    }
+
+    /**
+     * Extract host:port from a rewritten proxy target URL for the known-cluster check.
+     */
+    public static String extractAuthorityFromTargetUri(String targetUri) {
+        if (StrUtil.isBlank(targetUri)) {
+            return "";
+        }
+        try {
+            URI uri = new URI(targetUri);
+            if (uri.getHost() == null || uri.getUserInfo() != null) {
+                return "";
+            }
+            if (uri.getPort() >= 0) {
+                return (uri.getHost() + ":" + uri.getPort()).toLowerCase(Locale.ROOT);
+            }
+            return uri.getHost().toLowerCase(Locale.ROOT);
+        } catch (URISyntaxException e) {
+            return "";
+        }
+    }
+
     private static boolean isValidPort(String port) {
         if (StrUtil.isBlank(port) || port.length() > 5) {
             return false;

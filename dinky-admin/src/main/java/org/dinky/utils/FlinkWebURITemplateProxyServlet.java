@@ -96,18 +96,28 @@ public class FlinkWebURITemplateProxyServlet extends ProxyServlet {
             return;
         }
 
-        String authority = servletRequest.getParameter(FlinkProxySupport.AUTHORITY_PARAM);
-        if (!acceptTargetAddress(authority, servletResponse)) {
+        String[] authorityValues = servletRequest.getParameterValues(FlinkProxySupport.AUTHORITY_PARAM);
+        if (authorityValues != null && authorityValues.length > 1) {
+            servletResponse.sendError(HttpServletResponse.SC_BAD_REQUEST, "duplicate _authority is not allowed");
+            return;
+        }
+        String authority = authorityValues == null || authorityValues.length == 0 ? null : authorityValues[0];
+        if (!acceptAuthorityParameter(authority, servletResponse)) {
             return;
         }
 
-        if (Objects.equals(servletRequest.getRequestURI(), FLINK_WEB_PROXY)) {
+        if (Objects.equals(servletRequest.getRequestURI(), FLINK_WEB_PROXY)
+                || (servletRequest.getRequestURI() != null
+                        && servletRequest.getRequestURI().startsWith(FLINK_WEB_PROXY + "/"))) {
             String queryString = getQueryString(servletRequest);
             Map<String, String> params = getParams(queryString);
             String newTargetUri = getNewTargetUri(targetUriTemplate, params);
             try {
                 URI target = new URI(newTargetUri);
-                String extracted = URIUtils.extractHost(target).toString();
+                String extracted = FlinkProxySupport.extractAuthorityFromTargetUri(newTargetUri);
+                if (extracted.isEmpty() && target.getHost() != null) {
+                    extracted = URIUtils.extractHost(target).toString();
+                }
                 if (!acceptTargetAddress(extracted, servletResponse)) {
                     return;
                 }
@@ -120,8 +130,19 @@ public class FlinkWebURITemplateProxyServlet extends ProxyServlet {
         forwardToTarget(servletRequest, servletResponse, targetUriTemplate);
     }
 
+    protected boolean acceptAuthorityParameter(String address, HttpServletResponse servletResponse) throws IOException {
+        FlinkProxySupport.AddressCheck check =
+                FlinkProxySupport.checkAuthorityParameter(address, loadKnownClusterAddresses());
+        return respondAddressCheck(check, servletResponse);
+    }
+
     protected boolean acceptTargetAddress(String address, HttpServletResponse servletResponse) throws IOException {
         FlinkProxySupport.AddressCheck check = FlinkProxySupport.checkAddress(address, loadKnownClusterAddresses());
+        return respondAddressCheck(check, servletResponse);
+    }
+
+    private boolean respondAddressCheck(FlinkProxySupport.AddressCheck check, HttpServletResponse servletResponse)
+            throws IOException {
         if (check == FlinkProxySupport.AddressCheck.OK) {
             return true;
         }
@@ -151,6 +172,13 @@ public class FlinkWebURITemplateProxyServlet extends ProxyServlet {
             targetUriObj = new URI(newTargetUri);
         } catch (Exception e) {
             throw new ServletException("Rewritten targetUri is invalid: " + newTargetUri, e);
+        }
+        String forwardedAuthority = FlinkProxySupport.extractAuthorityFromTargetUri(newTargetUri);
+        if (forwardedAuthority.isEmpty() && URIUtils.extractHost(targetUriObj) != null) {
+            forwardedAuthority = URIUtils.extractHost(targetUriObj).toString();
+        }
+        if (!acceptTargetAddress(forwardedAuthority, servletResponse)) {
+            return;
         }
         servletRequest.setAttribute(ATTR_TARGET_HOST, URIUtils.extractHost(targetUriObj));
 
