@@ -21,14 +21,32 @@ package org.dinky.executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.dinky.context.EngineContextHolder;
+import org.dinky.context.ExpressionUtilityFacade;
+import org.dinky.data.constant.CommonConstant;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import cn.hutool.core.lang.Dict;
+import cn.hutool.core.util.HashUtil;
 
 class VariableManagerTest {
+
+    @BeforeEach
+    void loadDefaultExpressionVariables() {
+        EngineContextHolder.getEngineContext().clear();
+        EngineContextHolder.loadExpressionVariableClass(CommonConstant.DEFAULT_EXPRESSION_VARIABLES);
+    }
+
+    @AfterEach
+    void clearExpressionVariables() {
+        EngineContextHolder.getEngineContext().clear();
+    }
 
     @Test
     void replaceRegisteredVariableUsesRegisteredNamesOnly() {
@@ -45,7 +63,7 @@ class VariableManagerTest {
     void replaceRegisteredVariableDoesNotEvaluateExpressions() {
         Dict context = EngineContextHolder.getEngineContext();
         Object previous = context.get("markerUtil");
-        context.set("markerUtil", MarkerUtil.class);
+        context.set("markerUtil", ExpressionUtilityFacade.forClass(MarkerUtil.class));
         MarkerUtil.touched = false;
         try {
             VariableManager manager = new VariableManager();
@@ -60,6 +78,45 @@ class VariableManagerTest {
             }
             MarkerUtil.touched = false;
         }
+    }
+
+    @Test
+    void expressionVariablesKeepDocumentedHutoolUtilities() {
+        VariableManager manager = new VariableManager();
+        Object value = manager.getVariable("strUtil.isNotBlank('dinky')");
+        assertEquals(Boolean.TRUE, value);
+    }
+
+    @Test
+    void expressionVariablesAllowDocumentedHutoolExtensions() {
+        EngineContextHolder.loadExpressionVariableClass("cn.hutool.core.util.HashUtil");
+        VariableManager manager = new VariableManager();
+        Object value = manager.getVariable("hashUtil.fnvHash('dinky')");
+        assertEquals(HashUtil.fnvHash("dinky"), ((Number) value).intValue());
+    }
+
+    @Test
+    void expressionVariablesRejectClassReflectionThroughUtilityClass() {
+        VariableManager manager = new VariableManager();
+        try {
+            Object value = manager.getVariable("dateUtil.forName('java.lang.String')");
+            assertFalse(value instanceof Class, "forName must not resolve through expression utilities");
+        } catch (Exception ex) {
+            // Expected when the facade has no forName method and evaluation fails.
+            assertTrue(
+                    ex.getMessage() == null
+                            || ex.getMessage().toLowerCase().contains("forname")
+                            || ex.getMessage().toLowerCase().contains("jexl")
+                            || ex.getMessage().toLowerCase().contains("does not exist"),
+                    () -> "unexpected exception: " + ex);
+        }
+    }
+
+    @Test
+    void expressionContextDoesNotExposeRawClassObjects() {
+        Object dateUtil = EngineContextHolder.getEngineContext().get("dateUtil");
+        assertTrue(dateUtil instanceof ExpressionUtilityFacade);
+        assertFalse(dateUtil instanceof Class);
     }
 
     public static class MarkerUtil {
