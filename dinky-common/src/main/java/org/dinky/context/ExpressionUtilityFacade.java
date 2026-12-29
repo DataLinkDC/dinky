@@ -49,7 +49,9 @@ public final class ExpressionUtilityFacade extends ConcurrentHashMap<String, Obj
                     || method.getDeclaringClass() == Object.class) {
                 continue;
             }
-            overloads.computeIfAbsent(method.getName(), key -> new ArrayList<>()).add(method);
+            overloads
+                    .computeIfAbsent(method.getName(), key -> new ArrayList<>())
+                    .add(method);
         }
         for (java.util.Map.Entry<String, List<Method>> entry : overloads.entrySet()) {
             facade.put(entry.getKey(), new StaticMethodFunction(entry.getValue()));

@@ -62,8 +62,7 @@ public class EngineContextHolder {
         getClassLoaderVariableJexlClass(variables).forEach(className -> {
             try {
                 Class<?> type = Class.forName(className);
-                String classSimpleName =
-                        BeanUtil.getBeanDesc(type).getSimpleName();
+                String classSimpleName = BeanUtil.getBeanDesc(type).getSimpleName();
                 String snakeCaseClassName = StringUtil.toSnakeCase(true, classSimpleName);
                 ENGINE_CONTEXT.set(snakeCaseClassName, ExpressionUtilityFacade.forClass(type));
                 log.info("load class : {}", className);
