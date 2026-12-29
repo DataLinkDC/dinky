@@ -220,7 +220,6 @@ public class FlinkProxyRequestHandlingTest {
         Assert.assertEquals(KNOWN_ADDRESS, FlinkProxySupport.extractTargetAddress("http://127.0.0.1:8081/jobs"));
     }
 
-
     @Test
     public void proxyWithDuplicateAuthorityIsRejected() throws Exception {
         String token = loginAndToken();
@@ -270,8 +269,7 @@ public class FlinkProxyRequestHandlingTest {
     public void authorityParameterRejectsPathAndUnknownHost() {
         java.util.List<String> known = java.util.Collections.singletonList(KNOWN_ADDRESS);
         Assert.assertEquals(
-                FlinkProxySupport.AddressCheck.OK,
-                FlinkProxySupport.checkAuthorityParameter(KNOWN_ADDRESS, known));
+                FlinkProxySupport.AddressCheck.OK, FlinkProxySupport.checkAuthorityParameter(KNOWN_ADDRESS, known));
         Assert.assertEquals(
                 FlinkProxySupport.AddressCheck.MALFORMED,
                 FlinkProxySupport.checkAuthorityParameter(KNOWN_ADDRESS + "/a?", known));
@@ -283,7 +281,8 @@ public class FlinkProxyRequestHandlingTest {
                 FlinkProxySupport.checkAuthorityParameter("10.0.0.9:9999", known));
         Assert.assertEquals(
                 KNOWN_ADDRESS,
-                FlinkProxySupport.extractAuthorityFromTargetUri("http://" + KNOWN_ADDRESS + "/#/job/running/1/overview"));
+                FlinkProxySupport.extractAuthorityFromTargetUri(
+                        "http://" + KNOWN_ADDRESS + "/#/job/running/1/overview"));
     }
 
     private static String loginAndToken() {
