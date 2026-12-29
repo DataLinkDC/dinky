@@ -148,6 +148,8 @@ public class PermissionConstants {
     /**
      * udf
      */
+    public static final String REGISTRATION_UDF = "registration:udf";
+
     public static final String REGISTRATION_UDF_TEMPLATE_ADD = "registration:udf:template:add";
 
     public static final String REGISTRATION_UDF_TEMPLATE_EDIT = "registration:udf:template:edit";

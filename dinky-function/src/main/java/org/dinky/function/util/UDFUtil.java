@@ -68,6 +68,7 @@ import org.slf4j.LoggerFactory;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.lang.ClassScanner;
@@ -79,7 +80,6 @@ import cn.hutool.core.util.ClassLoaderUtil;
 import cn.hutool.core.util.ClassUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.ReflectUtil;
-import cn.hutool.core.util.RuntimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
 import cn.hutool.crypto.digest.MD5;
@@ -450,11 +450,21 @@ public class UDFUtil {
 
     private static List<String> execPyAndGetUdfNameList(String pyPath, String pyFile, String checkPyFile) {
         try {
-            // 运行Python3脚本的命令，换成自己的即可
-            String shell =
-                    StrUtil.join(" ", Arrays.asList(Opt.ofBlankAble(pyPath).orElse("python3"), pyFile, checkPyFile));
-
-            return StrUtil.split(StrUtil.trim(RuntimeUtil.execForStr(shell)), ",");
+            String python = Opt.ofBlankAble(pyPath).orElse("python3");
+            ProcessBuilder processBuilder = new ProcessBuilder(python, pyFile, checkPyFile);
+            processBuilder.redirectErrorStream(true);
+            Process process = processBuilder.start();
+            String output;
+            try (InputStream inputStream = process.getInputStream()) {
+                output = IoUtil.readUtf8(inputStream);
+            }
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new DinkyException("python udf discovery failed with exit code " + exitCode);
+            }
+            return StrUtil.split(StrUtil.trim(output), ",");
+        } catch (DinkyException e) {
+            throw e;
         } catch (Exception e) {
             throw new DinkyException(e);
         }
