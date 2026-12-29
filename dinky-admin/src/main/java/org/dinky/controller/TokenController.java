@@ -94,7 +94,7 @@ public class TokenController {
             mode = SaMode.OR)
     public Result<Void> saveOrUpdateToken(@RequestBody SysToken sysToken) {
         sysToken.setSource(SysToken.Source.CUSTOM);
-        Result<Void> result = tokenService.saveOrUpdate(sysToken)
+        Result<Void> result = tokenService.saveOrUpdateSysToken(sysToken)
                 ? Result.succeed(Status.SAVE_SUCCESS)
                 : Result.failed(Status.SAVE_FAILED);
         if (result.isSuccess()) {
