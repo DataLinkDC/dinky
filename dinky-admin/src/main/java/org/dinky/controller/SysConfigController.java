@@ -23,7 +23,9 @@ import org.dinky.data.annotations.Log;
 import org.dinky.data.constant.PermissionConstants;
 import org.dinky.data.enums.BusinessType;
 import org.dinky.data.enums.Status;
+import org.dinky.data.exception.BusException;
 import org.dinky.data.model.Configuration;
+import org.dinky.data.model.SysConfigUpdateChecks;
 import org.dinky.data.result.Result;
 import org.dinky.service.SysConfigService;
 
@@ -42,6 +44,7 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaIgnore;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.lang.Dict;
 import cn.hutool.core.map.MapUtil;
 import io.swagger.annotations.Api;
@@ -88,7 +91,14 @@ public class SysConfigController {
             },
             mode = SaMode.OR)
     public Result<Void> modifyConfig(@RequestBody Dict params) {
-        sysConfigService.updateSysConfigByKv(params.getStr("key"), params.getStr("value"));
+        String key = params.getStr("key");
+        String value = params.getStr("value");
+        String editPermission = SysConfigUpdateChecks.resolveEditPermission(key);
+        if (editPermission == null) {
+            throw BusException.of("Configuration key is not allowed to be updated: " + key);
+        }
+        StpUtil.checkPermission(editPermission);
+        sysConfigService.updateSysConfigByKv(key, value);
         return Result.succeed(Status.MODIFY_SUCCESS);
     }
 
