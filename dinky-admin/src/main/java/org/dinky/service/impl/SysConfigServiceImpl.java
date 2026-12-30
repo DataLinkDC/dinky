@@ -22,6 +22,7 @@ package org.dinky.service.impl;
 import org.dinky.context.EngineContextHolder;
 import org.dinky.data.model.Configuration;
 import org.dinky.data.model.SysConfig;
+import org.dinky.data.model.SysConfigUpdateChecks;
 import org.dinky.data.model.SystemConfiguration;
 import org.dinky.data.model.rbac.User;
 import org.dinky.data.result.Result;
@@ -118,6 +119,11 @@ public class SysConfigServiceImpl extends SuperServiceImpl<SysConfigMapper, SysC
     @Override
     public void updateSysConfigByKv(String key, String value) {
         SystemConfiguration systemConfiguration = SystemConfiguration.getInstances();
+        SysConfigUpdateChecks.validateInitializationFlagUpdate(
+                key, value, systemConfiguration.getIsFirstSystemIn().getValue());
+        if (key.equals(systemConfiguration.getExpressionVariable().getKey())) {
+            SysConfigUpdateChecks.validateExpressionVariableClasses(value);
+        }
         if (systemConfiguration.isDesensitizedSubmission(key, value)) {
             log.info(
                     "Skip updating system configuration [{}]: submitted value matches the desensitized display value",
