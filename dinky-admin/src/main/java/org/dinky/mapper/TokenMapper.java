@@ -23,7 +23,21 @@ import org.dinky.data.model.SysToken;
 import org.dinky.mybatis.mapper.SuperMapper;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
+
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 
 /** TokenMapper */
 @Mapper
-public interface TokenMapper extends SuperMapper<SysToken> {}
+public interface TokenMapper extends SuperMapper<SysToken> {
+
+    /**
+     * Load every saved token when the token store is initialized at startup,
+     * where no tenant is bound to the current thread.
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT * FROM dinky_sys_token")
+    List<SysToken> selectAllForInitialization();
+}
