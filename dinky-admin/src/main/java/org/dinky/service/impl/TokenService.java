@@ -300,7 +300,7 @@ public class TokenService implements SaTokenDao {
      */
     @Override
     public void init() {
-        List<SysToken> sysTokens = tokenMapper.selectList(new LambdaQueryWrapper<>());
+        List<SysToken> sysTokens = tokenMapper.selectAllForInitialization();
         for (SysToken sysToken : sysTokens) {
             injectToken(sysToken);
         }
