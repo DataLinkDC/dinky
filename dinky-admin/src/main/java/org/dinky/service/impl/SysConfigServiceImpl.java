@@ -21,6 +21,7 @@ package org.dinky.service.impl;
 
 import org.dinky.context.EngineContextHolder;
 import org.dinky.data.model.Configuration;
+import org.dinky.data.model.InitConfigChecks;
 import org.dinky.data.model.SysConfig;
 import org.dinky.data.model.SysConfigUpdateChecks;
 import org.dinky.data.model.SystemConfiguration;
@@ -35,9 +36,11 @@ import org.dinky.utils.TextUtil;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.activerecord.Model;
@@ -174,16 +177,35 @@ public class SysConfigServiceImpl extends SuperServiceImpl<SysConfigMapper, SysC
     }
 
     @Override
-    public Result<Void> setInitConfig(Map<String, Object> params) {
+    @Transactional(rollbackFor = Exception.class)
+    public synchronized Result<Void> setInitConfig(Map<String, Object> params) {
         SystemConfiguration instances = SystemConfiguration.getInstances();
         Configuration<Boolean> isFirstSystemIn = instances.getIsFirstSystemIn();
 
-        if (!isFirstSystemIn.getValue()) {
+        if (!Boolean.TRUE.equals(isFirstSystemIn.getValue())) {
             return Result.failed("not first init");
         }
+        if (params == null || params.isEmpty()) {
+            return Result.failed("init config is empty");
+        }
 
-        if (params.containsKey("password")) {
-            String password = params.remove("password").toString();
+        Set<String> allowedKeys = InitConfigChecks.allowedInitKeys();
+        for (String key : params.keySet()) {
+            if (InitConfigChecks.isPasswordParam(key)) {
+                continue;
+            }
+            if (!allowedKeys.contains(key)) {
+                return Result.failed("unsupported init config key: " + key);
+            }
+        }
+
+        // Close the initialization window before applying other changes so a later
+        // failure cannot leave setup open after partial updates.
+        updateSysConfigByKv(isFirstSystemIn.getKey(), String.valueOf(false));
+
+        if (params.containsKey(InitConfigChecks.PASSWORD_PARAM)) {
+            Object passwordValue = params.get(InitConfigChecks.PASSWORD_PARAM);
+            String password = passwordValue == null ? "" : passwordValue.toString();
             if (!TextUtil.isEmpty(password)) {
                 User admin = userService.getUserByUsername("admin");
                 admin.setPassword(SaSecureUtil.md5(password));
@@ -192,9 +214,12 @@ public class SysConfigServiceImpl extends SuperServiceImpl<SysConfigMapper, SysC
         }
 
         for (Map.Entry<String, Object> entry : params.entrySet()) {
-            updateSysConfigByKv(entry.getKey(), entry.getValue().toString());
+            if (InitConfigChecks.isPasswordParam(entry.getKey())) {
+                continue;
+            }
+            Object value = entry.getValue();
+            updateSysConfigByKv(entry.getKey(), value == null ? "" : value.toString());
         }
-        updateSysConfigByKv(instances.getIsFirstSystemIn().getKey(), String.valueOf(false));
         return Result.succeed();
     }
 }
