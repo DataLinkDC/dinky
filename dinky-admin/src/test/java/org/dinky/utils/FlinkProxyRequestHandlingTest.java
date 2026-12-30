@@ -220,6 +220,71 @@ public class FlinkProxyRequestHandlingTest {
         Assert.assertEquals(KNOWN_ADDRESS, FlinkProxySupport.extractTargetAddress("http://127.0.0.1:8081/jobs"));
     }
 
+    @Test
+    public void proxyWithDuplicateAuthorityIsRejected() throws Exception {
+        String token = loginAndToken();
+        RecordingProxyServlet servlet = new RecordingProxyServlet();
+        MockHttpServletRequest request = proxyRequest(KNOWN_ADDRESS, "job-1", token);
+        request.setQueryString("_authority=" + KNOWN_ADDRESS + "&_authority=10.0.0.9:9999&_jid=job-1");
+        request.addParameter("_authority", "10.0.0.9:9999");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        servlet.service(request, response);
+
+        Assert.assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        Assert.assertTrue(response.getErrorMessage().contains("duplicate _authority is not allowed"));
+        Assert.assertFalse(servlet.forwarded);
+    }
+
+    @Test
+    public void proxyWithAuthorityPathSuffixIsRejected() throws Exception {
+        String token = loginAndToken();
+        RecordingProxyServlet servlet = new RecordingProxyServlet();
+        MockHttpServletRequest request = proxyRequest(KNOWN_ADDRESS + "/jobs?", "job-1", token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        servlet.service(request, response);
+
+        Assert.assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        Assert.assertTrue(response.getErrorMessage().contains("address is malformed"));
+        Assert.assertFalse(servlet.forwarded);
+    }
+
+    @Test
+    public void proxySubPathWithKnownAuthorityIsAllowed() throws Exception {
+        String token = loginAndToken();
+        RecordingProxyServlet servlet = new RecordingProxyServlet();
+        MockHttpServletRequest request = proxyRequest(KNOWN_ADDRESS, "job-1", token);
+        request.setRequestURI("/api/flink_web/proxy/x");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        servlet.service(request, response);
+
+        Assert.assertNotEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        Assert.assertNotEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        Assert.assertTrue(servlet.forwarded);
+    }
+
+    @Test
+    public void authorityParameterRejectsPathAndUnknownHost() {
+        java.util.List<String> known = java.util.Collections.singletonList(KNOWN_ADDRESS);
+        Assert.assertEquals(
+                FlinkProxySupport.AddressCheck.OK, FlinkProxySupport.checkAuthorityParameter(KNOWN_ADDRESS, known));
+        Assert.assertEquals(
+                FlinkProxySupport.AddressCheck.MALFORMED,
+                FlinkProxySupport.checkAuthorityParameter(KNOWN_ADDRESS + "/a?", known));
+        Assert.assertEquals(
+                FlinkProxySupport.AddressCheck.MALFORMED,
+                FlinkProxySupport.checkAuthorityParameter("http://" + KNOWN_ADDRESS, known));
+        Assert.assertEquals(
+                FlinkProxySupport.AddressCheck.UNKNOWN,
+                FlinkProxySupport.checkAuthorityParameter("10.0.0.9:9999", known));
+        Assert.assertEquals(
+                KNOWN_ADDRESS,
+                FlinkProxySupport.extractAuthorityFromTargetUri(
+                        "http://" + KNOWN_ADDRESS + "/#/job/running/1/overview"));
+    }
+
     private static String loginAndToken() {
         bindRequest();
         StpUtil.login(1);
