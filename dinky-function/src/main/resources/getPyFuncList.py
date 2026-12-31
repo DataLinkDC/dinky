@@ -1,139 +1,109 @@
+import ast
 import hashlib
-import importlib
 import os
 import sys
-import uuid
 import zipfile
-import appdirs
 import shutil
-
-import pyflink
-
-# import ast
-# from pathlib import Path
-# from typing import Callable, AnyStr
-# notFuncName: list = ["__call__", "eval"]
-# udfNameList: list = []
-# is_udf: Callable[[AnyStr], bool] = lambda func: isinstance(getattr(importlib.import_module(path.stem), func),
-#                                                            pyflink.table.udf.UserDefinedFunctionWrapper)
-#
-# # filePath: str = sys.argv[1]
-# # if str is None:
-# #     raise Exception("请输入文件路径")
-# # path = Path(filePath)
-# # if path.parent.name != "":
-# #     sys.path.append(path.parent.__str__())
-# with open(filePath, 'r', encoding='utf8') as f:
-#     tree = ast.parse(f.read())
-#
-# for node in ast.walk(tree):
-#     if isinstance(node, ast.FunctionDef):
-#         try:
-#             if node.args.args[0].arg == "self":
-#                 continue
-#         except Exception as e:
-#             pass
-#         if notFuncName.__contains__(node.name):
-#             continue
-#
-#         if not is_udf(node.name):
-#             continue
-#         udfNameList.append(node.name)
-#
-#     try:
-#         if isinstance(node.targets[0], ast.Name) and is_udf(node.targets[0].id):
-#             udfNameList.append(node.targets[0].id)
-#     except Exception as e:
-#         pass
 
 if len(sys.argv) < 2:
     raise Exception("Please enter the file path")
 
-project_path: str = sys.argv[1]
-
+project_path = sys.argv[1]
 udf_name_list = set()
+UDF_NAMES = {"udf", "udaf", "udtf", "udagg"}
 
 
 def get_file_md5(path):
-    """
-    获取文件内容的MD5值
-    :param path: 文件所在路径
-    :return:
-    """
-    with open(path, 'rb') as file:
+    with open(path, "rb") as file:
         data = file.read()
-
     diff_check = hashlib.md5()
     diff_check.update(data)
-    md5_code = diff_check.hexdigest()
-    return md5_code
+    return diff_check.hexdigest()
 
 
-def list_modules(root_dir):
-    """返回给定目录下所有模块和子模块的名称"""
-    modules = []
-    if os.path.isdir(root_dir):
-        sys.path.append(project_path)
-        for dirpath, _, filenames in os.walk(root_dir):
-            for filename in filenames:
-                parse_file(dirpath, filename, modules, root_dir)
-    else:
-        file_dir = os.path.dirname(root_dir)
-        sys.path.append(file_dir)
-        parse_file(file_dir, root_dir, modules, file_dir)
-        if project_path.endswith(".py"):
-            sys.path.append(file_dir)
-        elif project_path.endswith(".zip"):
-            tmp_dir = appdirs.user_cache_dir()
-            file = zipfile.ZipFile(project_path)
-            unzip_file_path = os.path.normpath(tmp_dir + "/dinky/udf_parse/" + get_file_md5(project_path))
-            if os.path.exists(unzip_file_path):
-                shutil.rmtree(unzip_file_path)
-            file.extractall(unzip_file_path)
-            sys.path.append(unzip_file_path)
-            for dirpath, _, filenames in os.walk(unzip_file_path):
-                for filename in filenames:
-                    parse_file(dirpath, filename, modules, unzip_file_path)
-            file.close()
-    return modules
+def is_udf_call(node):
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    if isinstance(func, ast.Name) and func.id in UDF_NAMES:
+        return True
+    if isinstance(func, ast.Attribute) and func.attr in UDF_NAMES:
+        return True
+    return False
 
 
-def parse_file(dirpath, filename, modules, root_dir):
+def decorator_is_udf(decorator):
+    if isinstance(decorator, ast.Name) and decorator.id in UDF_NAMES:
+        return True
+    if isinstance(decorator, ast.Attribute) and decorator.attr in UDF_NAMES:
+        return True
+    if isinstance(decorator, ast.Call):
+        return is_udf_call(decorator)
+    return False
+
+
+def collect_udf_names(tree, module_name, names):
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if any(decorator_is_udf(decorator) for decorator in node.decorator_list):
+                names.add(module_name + "." + node.name)
+        elif isinstance(node, ast.Assign) and is_udf_call(node.value):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    names.add(module_name + "." + target.id)
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.value is not None
+            and is_udf_call(node.value)
+        ):
+            names.add(module_name + "." + node.target.id)
+
+
+def module_name_for(root_dir, file_path):
     root_dir = os.path.normpath(root_dir)
-    if filename.endswith(".py"):
-        p_ = root_dir.replace(os.sep, ".")
-        module_name = os.path.splitext(os.path.join(dirpath, filename))[0].replace(os.sep, ".").replace(
-            p_ + ".", "")
-        modules.append(module_name.replace(root_dir, ""))
+    rel = os.path.splitext(file_path)[0]
+    rel = os.path.normpath(rel)
+    if rel.startswith(root_dir + os.sep):
+        rel = rel[len(root_dir) + 1 :]
+    elif rel == root_dir:
+        rel = os.path.basename(rel)
+    return rel.replace(os.sep, ".")
 
 
-if __name__ == '__main__':
-    modules = list_modules(project_path)
+def iter_python_files(root):
+    entries = []
+    if os.path.isdir(root):
+        for dirpath, _, filenames in os.walk(root):
+            for filename in filenames:
+                if filename.endswith(".py"):
+                    file_path = os.path.join(dirpath, filename)
+                    entries.append((module_name_for(root, file_path), file_path))
+    elif root.endswith(".py"):
+        file_dir = os.path.dirname(root) or "."
+        entries.append((module_name_for(file_dir, root), root))
+    elif root.endswith(".zip"):
+        import appdirs
+        tmp_dir = appdirs.user_cache_dir()
+        unzip_file_path = os.path.normpath(tmp_dir + "/dinky/udf_parse/" + get_file_md5(root))
+        if os.path.exists(unzip_file_path):
+            shutil.rmtree(unzip_file_path)
+        with zipfile.ZipFile(root) as file:
+            file.extractall(unzip_file_path)
+        for dirpath, _, filenames in os.walk(unzip_file_path):
+            for filename in filenames:
+                if filename.endswith(".py"):
+                    file_path = os.path.join(dirpath, filename)
+                    entries.append((module_name_for(unzip_file_path, file_path), file_path))
+    return entries
 
-    for module_name in modules:
+
+if __name__ == "__main__":
+    for module_name, file_path in iter_python_files(project_path):
         try:
-            module = importlib.import_module(module_name)
-            for m in dir(module):
-                if isinstance(getattr(module, m), pyflink.table.udf.UserDefinedFunctionWrapper):
-                    udf_name_list.add(module.__name__ + "." + m)
-
-        except Exception as e:
+            with open(file_path, "r", encoding="utf-8") as source_file:
+                tree = ast.parse(source_file.read(), filename=file_path)
+            collect_udf_names(tree, module_name, udf_name_list)
+        except Exception:
             pass
-
-    print(str.join(",", udf_name_list))
-
-# import pkgutil
-# for _, module_name, _ in pkgutil.walk_packages([""]):
-#     if module_name == os.path.splitext(os.path.basename(__file__))[0]:
-#         continue
-#     try:
-#         print(module_name)
-#         module = importlib.import_module(module_name)
-#         for m in dir(module):
-#             if isinstance(getattr(module, m), pyflink.table.udf.UserDefinedFunctionWrapper):
-#                 udfNameList.add(module.__name__ + "." + m)
-#
-#     except Exception as e:
-#         pass
-#
-# print(str.join(",", udfNameList))
+    print(",".join(udf_name_list))

@@ -39,9 +39,7 @@ import org.dinky.pool.ClassPool;
 import org.dinky.utils.JsonUtils;
 import org.dinky.utils.URLUtils;
 
-import org.apache.flink.client.python.PythonFunctionFactory;
 import org.apache.flink.configuration.Configuration;
-import org.apache.flink.python.PythonOptions;
 import org.apache.flink.table.api.ValidationException;
 import org.apache.flink.table.catalog.FunctionLanguage;
 import org.apache.flink.table.functions.UserDefinedFunction;
@@ -68,6 +66,7 @@ import org.slf4j.LoggerFactory;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.lang.ClassScanner;
@@ -79,7 +78,6 @@ import cn.hutool.core.util.ClassLoaderUtil;
 import cn.hutool.core.util.ClassUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.ReflectUtil;
-import cn.hutool.core.util.RuntimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
 import cn.hutool.crypto.digest.MD5;
@@ -426,35 +424,29 @@ public class UDFUtil {
         }
         List<String> udfNameList = execPyAndGetUdfNameList(pythonPath, checkFile.getAbsolutePath(), udfFile);
 
-        List<String> successUdfList = new ArrayList<>();
         if (CollUtil.isEmpty(udfNameList)) {
             return new ArrayList<>();
         }
-        for (String udfName : udfNameList) {
-            if (StrUtil.isBlank(udfName)) {
-                continue;
-            }
-            Configuration configuration = new Configuration();
-            configuration.set(PythonOptions.PYTHON_FILES, udfFile);
-            configuration.set(PythonOptions.PYTHON_CLIENT_EXECUTABLE, pythonPath);
-            configuration.set(PythonOptions.PYTHON_EXECUTABLE, pythonPath);
-            try {
-                PythonFunctionFactory.getPythonFunction(udfName, configuration, null);
-                successUdfList.add(udfName);
-            } catch (Exception e) {
-                log.error("", e);
-            }
-        }
-        return successUdfList;
+        return udfNameList.stream().filter(StrUtil::isNotBlank).distinct().collect(Collectors.toList());
     }
 
     private static List<String> execPyAndGetUdfNameList(String pyPath, String pyFile, String checkPyFile) {
         try {
-            // 运行Python3脚本的命令，换成自己的即可
-            String shell =
-                    StrUtil.join(" ", Arrays.asList(Opt.ofBlankAble(pyPath).orElse("python3"), pyFile, checkPyFile));
-
-            return StrUtil.split(StrUtil.trim(RuntimeUtil.execForStr(shell)), ",");
+            String python = Opt.ofBlankAble(pyPath).orElse("python3");
+            ProcessBuilder processBuilder = new ProcessBuilder(python, pyFile, checkPyFile);
+            processBuilder.redirectErrorStream(true);
+            Process process = processBuilder.start();
+            String output;
+            try (InputStream inputStream = process.getInputStream()) {
+                output = IoUtil.readUtf8(inputStream);
+            }
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new DinkyException("python udf discovery failed with exit code " + exitCode);
+            }
+            return StrUtil.split(StrUtil.trim(output), ",");
+        } catch (DinkyException e) {
+            throw e;
         } catch (Exception e) {
             throw new DinkyException(e);
         }
