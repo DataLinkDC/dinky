@@ -21,6 +21,7 @@ package org.dinky.executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.dinky.context.EngineContextHolder;
@@ -116,6 +117,28 @@ class VariableManagerTest {
         Object dateUtil = EngineContextHolder.getEngineContext().get("dateUtil");
         assertTrue(dateUtil instanceof ExpressionUtilityFacade);
         assertFalse(dateUtil instanceof Class);
+    }
+
+    @Test
+    void expressionVariablesSupportDocumentedVarargsCalls() {
+        VariableManager manager = new VariableManager();
+        assertEquals("a-b", manager.getVariable("strUtil.format('{}-{}', 'a', 'b')"));
+        assertEquals("a", manager.getVariable("strUtil.join(',', 'a')"));
+    }
+
+    @Test
+    void expressionVariablesRejectClassAccessThroughGetClass() {
+        VariableManager manager = new VariableManager();
+        assertThrows(Exception.class, () -> manager.getVariable("dateUtil.getClass()"));
+        assertThrows(Exception.class, () -> manager.getVariable("dateUtil.getClass().forName('java.lang.Runtime')"));
+        assertThrows(
+                Exception.class,
+                () -> manager.getVariable(
+                        "dateUtil.getClass().forName('java.lang.Runtime').getDeclaredMethod('getRuntime').invoke(null)"));
+        assertThrows(
+                Exception.class, () -> manager.getVariable("dateUtil.date().getClass().forName('java.lang.Runtime')"));
+        assertThrows(Exception.class, () -> manager.getVariable("dateUtil.class"));
+        assertThrows(Exception.class, () -> manager.getVariable("dateUtil.class.forName('java.lang.Runtime')"));
     }
 
     public static class MarkerUtil {

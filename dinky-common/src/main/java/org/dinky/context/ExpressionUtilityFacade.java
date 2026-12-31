@@ -19,6 +19,7 @@
 
 package org.dinky.context;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -73,45 +74,85 @@ public final class ExpressionUtilityFacade extends ConcurrentHashMap<String, Obj
             Object[] callArgs = args == null ? new Object[0] : args;
             Method matched = null;
             for (Method method : methods) {
-                if (isCompatible(method, callArgs)) {
+                if (!method.isVarArgs() && isCompatible(method, callArgs)) {
                     matched = method;
                     break;
+                }
+            }
+            if (matched == null) {
+                for (Method method : methods) {
+                    if (method.isVarArgs() && isCompatible(method, callArgs)) {
+                        matched = method;
+                        break;
+                    }
                 }
             }
             if (matched == null) {
                 throw new IllegalArgumentException(
                         "no matching static method for arguments, candidates=" + methods.size());
             }
-            return matched.invoke(null, callArgs);
+            return matched.invoke(null, adaptArguments(matched, callArgs));
         }
     }
 
     private static boolean isCompatible(Method method, Object[] args) {
         Class<?>[] parameterTypes = method.getParameterTypes();
+        if (method.isVarArgs()) {
+            int fixedCount = parameterTypes.length - 1;
+            if (args.length < fixedCount) {
+                return false;
+            }
+            for (int i = 0; i < fixedCount; i++) {
+                if (!isArgumentCompatible(parameterTypes[i], args[i])) {
+                    return false;
+                }
+            }
+            Class<?> componentType = parameterTypes[fixedCount].getComponentType();
+            for (int i = fixedCount; i < args.length; i++) {
+                if (!isArgumentCompatible(componentType, args[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
         if (parameterTypes.length != args.length) {
             return false;
         }
         for (int i = 0; i < parameterTypes.length; i++) {
-            Object arg = args[i];
-            Class<?> parameterType = parameterTypes[i];
-            if (arg == null) {
-                if (parameterType.isPrimitive()) {
-                    return false;
-                }
-                continue;
-            }
-            Class<?> argType = arg.getClass();
-            if (parameterType.isPrimitive()) {
-                if (!matchesPrimitive(parameterType, argType)) {
-                    return false;
-                }
-            } else if (!parameterType.isAssignableFrom(argType)) {
-                // Allow common JEXL number widening into String-accepting methods only when exact
-                // reference types match through assignability above.
+            if (!isArgumentCompatible(parameterTypes[i], args[i])) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean isArgumentCompatible(Class<?> parameterType, Object arg) {
+        if (arg == null) {
+            return !parameterType.isPrimitive();
+        }
+        Class<?> argType = arg.getClass();
+        if (parameterType.isPrimitive()) {
+            return matchesPrimitive(parameterType, argType);
+        }
+        return parameterType.isAssignableFrom(argType);
+    }
+
+    private static Object[] adaptArguments(Method method, Object[] args) {
+        if (!method.isVarArgs()) {
+            return args;
+        }
+        Class<?>[] parameterTypes = method.getParameterTypes();
+        int fixedCount = parameterTypes.length - 1;
+        Object[] adapted = new Object[parameterTypes.length];
+        System.arraycopy(args, 0, adapted, 0, fixedCount);
+        Class<?> componentType = parameterTypes[fixedCount].getComponentType();
+        int varCount = args.length - fixedCount;
+        Object varArgs = Array.newInstance(componentType, varCount);
+        for (int i = 0; i < varCount; i++) {
+            Array.set(varArgs, i, args[fixedCount + i]);
+        }
+        adapted[fixedCount] = varArgs;
+        return adapted;
     }
 
     private static boolean matchesPrimitive(Class<?> primitive, Class<?> argType) {
