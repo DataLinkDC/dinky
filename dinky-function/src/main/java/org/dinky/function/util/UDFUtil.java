@@ -39,9 +39,7 @@ import org.dinky.pool.ClassPool;
 import org.dinky.utils.JsonUtils;
 import org.dinky.utils.URLUtils;
 
-import org.apache.flink.client.python.PythonFunctionFactory;
 import org.apache.flink.configuration.Configuration;
-import org.apache.flink.python.PythonOptions;
 import org.apache.flink.table.api.ValidationException;
 import org.apache.flink.table.catalog.FunctionLanguage;
 import org.apache.flink.table.functions.UserDefinedFunction;
@@ -426,26 +424,10 @@ public class UDFUtil {
         }
         List<String> udfNameList = execPyAndGetUdfNameList(pythonPath, checkFile.getAbsolutePath(), udfFile);
 
-        List<String> successUdfList = new ArrayList<>();
         if (CollUtil.isEmpty(udfNameList)) {
             return new ArrayList<>();
         }
-        for (String udfName : udfNameList) {
-            if (StrUtil.isBlank(udfName)) {
-                continue;
-            }
-            Configuration configuration = new Configuration();
-            configuration.set(PythonOptions.PYTHON_FILES, udfFile);
-            configuration.set(PythonOptions.PYTHON_CLIENT_EXECUTABLE, pythonPath);
-            configuration.set(PythonOptions.PYTHON_EXECUTABLE, pythonPath);
-            try {
-                PythonFunctionFactory.getPythonFunction(udfName, configuration, null);
-                successUdfList.add(udfName);
-            } catch (Exception e) {
-                log.error("", e);
-            }
-        }
-        return successUdfList;
+        return udfNameList.stream().filter(StrUtil::isNotBlank).distinct().collect(Collectors.toList());
     }
 
     private static List<String> execPyAndGetUdfNameList(String pyPath, String pyFile, String checkPyFile) {
