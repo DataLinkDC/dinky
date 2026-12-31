@@ -29,6 +29,11 @@ import org.dinky.context.EngineContextHolder;
 import org.dinky.data.constant.CommonConstant;
 import org.dinky.data.exception.BusException;
 
+import org.apache.commons.jexl3.JexlBuilder;
+import org.apache.commons.jexl3.JexlContext;
+import org.apache.commons.jexl3.JexlEngine;
+import org.apache.commons.jexl3.MapContext;
+import org.apache.commons.jexl3.introspection.JexlSandbox;
 import org.apache.flink.table.api.DataTypes;
 import org.apache.flink.table.api.Table;
 import org.apache.flink.table.api.TableResult;
@@ -36,6 +41,9 @@ import org.apache.flink.table.catalog.exceptions.CatalogException;
 import org.apache.flink.types.Row;
 import org.apache.flink.util.StringUtils;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -45,7 +53,6 @@ import java.util.regex.Matcher;
 
 import cn.hutool.core.lang.Dict;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.extra.expression.engine.jexl.JexlEngine;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -59,7 +66,46 @@ public final class VariableManager {
     static final String SHOW_VARIABLES = "SHOW VARIABLES";
     private final Map<String, String> variables;
 
-    public static final JexlEngine ENGINE = new JexlEngine();
+    private static final JexlEngine ENGINE = createExpressionEngine();
+
+    private static JexlEngine createExpressionEngine() {
+        JexlSandbox sandbox = new JexlSandbox(false, true);
+        sandbox.block(Class.class.getName());
+        sandbox.block(Method.class.getName());
+        sandbox.block(Constructor.class.getName());
+        sandbox.block(Field.class.getName());
+        sandbox.block(ClassLoader.class.getName());
+        sandbox.block(Runtime.class.getName());
+        sandbox.block(ProcessBuilder.class.getName());
+        // Block both getClass() and the .class property so expressions cannot obtain Class
+        // objects and continue reflective calls.
+        sandbox.permissions(Object.class.getName(), true, false, true, false)
+                .read("class")
+                .execute("getClass");
+        return new JexlBuilder()
+                .sandbox(sandbox)
+                .cache(512)
+                .strict(true)
+                .silent(false)
+                .safe(false)
+                .create();
+    }
+
+    private static Object evaluateExpression(String expression, Map<String, Object> context) {
+        JexlContext jexlContext = new MapContext(context);
+        try {
+            return ENGINE.createExpression(expression).evaluate(jexlContext);
+        } catch (Exception ex) {
+            try {
+                return ENGINE.createScript(expression).execute(jexlContext);
+            } catch (Exception scriptEx) {
+                if (ex instanceof RuntimeException) {
+                    throw (RuntimeException) ex;
+                }
+                throw new IllegalStateException("JEXL error : " + expression, ex);
+            }
+        }
+    }
 
     public VariableManager() {
         variables = new HashMap<>();
@@ -141,7 +187,7 @@ public final class VariableManager {
         }
         // load expression variable class
         if (parseAndMatchExpressionVariable(variableName)) {
-            return ENGINE.eval(variableName, EngineContextHolder.getEngineContext(), null);
+            return evaluateExpression(variableName, EngineContextHolder.getEngineContext());
         }
         String error = format(
                 "The variable name or jexl key of sql \"${%s}\" does not exist.\n"
