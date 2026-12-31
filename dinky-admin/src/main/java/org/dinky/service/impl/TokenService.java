@@ -300,7 +300,7 @@ public class TokenService implements SaTokenDao {
      */
     @Override
     public void init() {
-        List<SysToken> sysTokens = tokenMapper.selectList(new LambdaQueryWrapper<>());
+        List<SysToken> sysTokens = tokenMapper.selectAllForInitialization();
         for (SysToken sysToken : sysTokens) {
             injectToken(sysToken);
         }
@@ -312,12 +312,15 @@ public class TokenService implements SaTokenDao {
         Integer userId = sysToken.getUserId();
         dataMap.put(stpLogic.splicingKeyTokenValue(sysToken.getTokenValue()), userId.toString());
         dataMap.put(stpLogic.splicingKeyLastActiveTime(sysToken.getTokenValue()), StrUtil.toString(now.getTime()));
-        UserDTO userInfo = new UserDTO();
-        User user = new User();
-        user.setId(userId);
-        userInfo.setUser(user);
-        userInfo.setTenantList(Collections.singletonList(tenantMapper.selectById(sysToken.getTenantId())));
-        UserInfoContextHolder.set(userId, userInfo);
+        // Keep an existing full user context; only seed a minimal one when absent.
+        if (UserInfoContextHolder.get(userId) == null) {
+            UserDTO userInfo = new UserDTO();
+            User user = new User();
+            user.setId(userId);
+            userInfo.setUser(user);
+            userInfo.setTenantList(Collections.singletonList(tenantMapper.selectById(sysToken.getTenantId())));
+            UserInfoContextHolder.set(userId, userInfo);
+        }
         if (sysToken.getExpireType() == 1) {
             expireMap.put(stpLogic.splicingKeyTokenValue(sysToken.getTokenValue()), NEVER_EXPIRE);
         } else {
