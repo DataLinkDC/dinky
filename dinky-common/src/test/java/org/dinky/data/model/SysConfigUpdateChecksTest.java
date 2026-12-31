@@ -107,6 +107,7 @@ public class SysConfigUpdateChecksTest {
         EngineContextHolder.loadExpressionVariableClass("cn.hutool.core.util.IdUtil,java.lang.Runtime");
         Assert.assertTrue(context.containsKey("idUtil"));
         Assert.assertFalse(context.containsKey("runtime"));
-        Assert.assertSame(cn.hutool.core.util.IdUtil.class, context.get("idUtil"));
+        Assert.assertTrue(context.get("idUtil") instanceof org.dinky.context.ExpressionUtilityFacade);
+        Assert.assertFalse(context.get("idUtil") instanceof Class);
     }
 }
