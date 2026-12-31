@@ -19,6 +19,7 @@
 
 package org.dinky.context;
 
+import org.dinky.data.model.SysConfigUpdateChecks;
 import org.dinky.utils.StringUtil;
 
 import java.util.Arrays;
@@ -48,10 +49,16 @@ public class EngineContextHolder {
             log.warn("The variable is empty, please check the configuration.");
             return Collections.emptyList();
         }
-        return Arrays.stream(variables.split(","))
+        List<String> requested = Arrays.stream(variables.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());
+        List<String> allowed = SysConfigUpdateChecks.filterAllowedExpressionVariableClasses(variables);
+        requested.stream()
+                .filter(className -> !allowed.contains(className))
+                .forEach(className -> log.warn(
+                        "Skip expression variable class [{}]: it is not in the built-in allowlist", className));
+        return allowed;
     }
 
     /**

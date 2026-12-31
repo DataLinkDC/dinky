@@ -78,7 +78,8 @@ public class MybatisPlusConfig {
             "dinky_task_statement",
             "dinky_git_project",
             "dinky_task_version",
-            "dinky_approval");
+            "dinky_approval",
+            "dinky_sys_token");
 
     @Bean
     @Profile("postgresql")
