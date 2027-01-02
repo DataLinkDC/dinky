@@ -53,6 +53,7 @@ import org.dinky.trans.ExecuteJarParseStrategyUtil;
 import org.dinky.utils.SqlUtil;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -167,7 +168,7 @@ public class TaskController {
     public Result<SavePointResult> savepoint(@TaskId @RequestParam Integer taskId, @RequestParam String savePointType) {
         return Result.succeed(
                 taskService.savepointTaskJob(
-                        taskService.getTaskInfoById(taskId), SavePointType.valueOf(savePointType.toUpperCase())),
+                        taskService.getTaskInfoById(taskId), SavePointType.valueOf(savePointType.toUpperCase(Locale.ROOT))),
                 Status.EXECUTE_SUCCESS);
     }
 
