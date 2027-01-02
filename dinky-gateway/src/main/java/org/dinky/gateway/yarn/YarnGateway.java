@@ -418,16 +418,16 @@ public abstract class YarnGateway extends AbstractGateway {
                 String principal = configuration.get(SecurityOptions.KERBEROS_LOGIN_PRINCIPAL);
                 String keytab = configuration.get(SecurityOptions.KERBEROS_LOGIN_KEYTAB);
                 logger.info("get principal:" + principal + "||keytab:" + keytab);
-                BufferedReader in = null;
                 try {
                     RequestKerberosUrlUtils restTest = new RequestKerberosUrlUtils(principal, keytab, null, false);
                     httpResponse = restTest.callRestUrl(url, principal);
                     InputStream inputStream = httpResponse.getEntity().getContent();
-                    in = new BufferedReader(new InputStreamReader(inputStream, "UTF-8"));
-                    String str = null;
-                    while ((str = in.readLine()) != null) {
-                        logger.info("yarn application state api content:" + str);
-                        json = str;
+                    try (BufferedReader in = new BufferedReader(new InputStreamReader(inputStream, "UTF-8"))) {
+                        String str = null;
+                        while ((str = in.readLine()) != null) {
+                            logger.info("yarn application state api content:" + str);
+                            json = str;
+                        }
                     }
                     if (httpResponse.getStatusLine().getStatusCode() != 200) {
                         throw new RuntimeException(String.format(
@@ -581,3 +581,4 @@ public abstract class YarnGateway extends AbstractGateway {
         }
     }
 }
+
